@@ -2498,5 +2498,12 @@ SongSwipe
             updateNavAuthDisplay();
         });
     </script>
+    <script>
+        window.handleRankAllClick = window.handleRankAllClick || function () {
+            console.warn("Module script did not finish initializing handleRankAllClick.");
+        };
+        window.openCurateAllSongs = window.openCurateAllSongs || function () {};
+        window.startEloRanking = window.startEloRanking || function () {};
+    </script>
 </body>
 </html>
