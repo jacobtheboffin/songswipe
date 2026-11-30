@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>SongSwipe v5.2 - Secure Accounts & Ranker Tiers</title>
+    <title>SongSwipe v5.3 - Google Sync, Secure Accounts & Ranker Tiers</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -34,7 +34,7 @@
     <header class="bg-slate-900/85 backdrop-blur-md border-b border-slate-800/80 sticky top-0 z-40 px-4 py-3">
         <div class="max-w-5xl mx-auto flex justify-between items-center">
             <h1 class="text-xl sm:text-2xl font-black bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent flex items-center gap-2 cursor-pointer hover:opacity-90 transition truncate" onclick="showHome()">
-                <i class="fa-solid fa-compact-disc text-emerald-400"></i> SongSwipe <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded-md font-mono">v5.2</span>
+                <i class="fa-solid fa-compact-disc text-emerald-400"></i> SongSwipe <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded-md font-mono">v5.3</span>
             </h1>
             <nav class="flex gap-2 sm:gap-3 items-center">
                 <button onclick="showAuthModal('signin')" id="navAuthBtn" class="text-xs sm:text-sm font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
@@ -163,11 +163,12 @@
                         <div class="flex items-center gap-2 flex-wrap">
                             <h4 class="font-bold text-white text-base">Account Status</h4>
                             <span id="profileVerificationBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Verified</span>
+                            <span id="profileProviderBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700"></span>
                             <span id="accountVerifyStatus" class="text-xs text-amber-400"></span>
                         </div>
                         <p id="profileAccountStatusText" class="text-xs text-slate-400 mt-1">Guest Session (Local Device Storage)</p>
                         <p class="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5">
-                            <i class="fa-solid fa-shield-halved text-emerald-400"></i> Privacy Active: Your email is never visible to admins or other users, and passwords are one-way hashed.
+                            <i class="fa-solid fa-shield-halved text-emerald-400"></i> Privacy Active: Your email is never visible to admins or other users, and credentials are securely hashed/tokenized.
                         </p>
                     </div>
                     <div class="flex gap-2 flex-wrap flex-shrink-0">
@@ -527,7 +528,7 @@
                     <i class="fa-solid fa-user-shield"></i>
                 </div>
                 <h3 id="authModalTitle" class="text-xl font-black text-white">Create Your Account</h3>
-                <p id="authModalSubtitle" class="text-xs text-slate-400">Encrypted credentials & email verification. Your email is never exposed publicly or to admins.</p>
+                <p id="authModalSubtitle" class="text-xs text-slate-400">Sync across devices with Google or Email. Your email is never exposed publicly or to admins.</p>
             </div>
 
             <!-- Mode Switcher Tabs -->
@@ -538,6 +539,25 @@
 
             <div id="authModalError" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-medium whitespace-pre-line"></div>
             <div id="authModalSuccess" class="hidden p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-medium whitespace-pre-line"></div>
+
+            <!-- Google OAuth Quick Action -->
+            <div id="googleAuthSection" class="space-y-3">
+                <button type="button" id="googleAuthBtn" onclick="handleGoogleAuthStart()" class="w-full bg-white hover:bg-slate-100 text-slate-900 font-bold py-3 px-4 rounded-xl text-sm transition shadow-lg flex items-center justify-center gap-3">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                    </svg>
+                    <span id="googleAuthBtnLabel">Continue with Google</span>
+                </button>
+
+                <div class="relative flex items-center py-0.5">
+                    <div class="flex-grow border-t border-slate-800"></div>
+                    <span class="flex-shrink mx-3 text-[11px] font-mono font-bold text-slate-500 uppercase tracking-wider">or with email</span>
+                    <div class="flex-grow border-t border-slate-800"></div>
+                </div>
+            </div>
 
             <!-- Step 1: Sign Up / Sign In Form -->
             <div id="authFormContainer" class="space-y-3.5">
@@ -625,14 +645,58 @@ SongSwipe
                     </button>
                 </div>
             </div>
+
+            <!-- Step 3: New Google Account Age & Optional Country Confirmation -->
+            <div id="googleAgeConfirmStep" class="hidden space-y-4 py-1">
+                <div class="p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-2 text-center">
+                    <i class="fa-brands fa-google text-2xl text-emerald-400"></i>
+                    <h4 class="font-bold text-white text-base">Finish Google Account Setup</h4>
+                    <p class="text-xs text-slate-400">Your Google account is connected! Confirm your age below to activate cloud sync.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">Home Country <span class="text-slate-500 font-normal">(Optional)</span></label>
+                    <select id="googleCountrySelect" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-slate-200 text-sm focus:outline-none focus:border-emerald-500">
+                        <option value="">Prefer not to say / Select country...</option>
+                        <option value="CA">Canada</option>
+                        <option value="US">United States</option>
+                        <option value="GB">United Kingdom</option>
+                        <option value="AU">Australia</option>
+                        <option value="NZ">New Zealand</option>
+                        <option value="DE">Germany</option>
+                        <option value="FR">France</option>
+                        <option value="NL">Netherlands</option>
+                        <option value="SE">Sweden</option>
+                        <option value="NO">Norway</option>
+                        <option value="JP">Japan</option>
+                        <option value="KR">South Korea</option>
+                        <option value="BR">Brazil</option>
+                        <option value="MX">Mexico</option>
+                        <option value="IN">India</option>
+                        <option value="OTHER">Other</option>
+                    </select>
+                </div>
+
+                <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer select-none">
+                    <input type="checkbox" id="googleAgeConfirmCheckbox" class="mt-0.5 rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-emerald-500" />
+                    <span class="text-xs text-slate-300 leading-snug">
+                        I confirm that I am <strong>16 years of age or older</strong>. <span class="text-rose-400">*</span>
+                    </span>
+                </label>
+
+                <button onclick="completeGoogleAccountSetup()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 rounded-xl text-sm transition shadow-lg">
+                    Complete Google Account Setup
+                </button>
+            </div>
         </div>
     </div>
 
     <script type="module">
-        const APP_VERSION = "v5.2";
+        const APP_VERSION = "v5.3";
         
         // Cloudflare Worker Backend-for-Frontend proxy endpoint
         const WORKER_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_WORKER_BASE_URL) || 'https://songswipe-api.songswipper.workers.dev';
+        const GOOGLE_CLIENT_ID = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_GOOGLE_CLIENT_ID) || '';
 
         // Anonymous/Authenticated Public State (No email stored in public state)
         let userId = localStorage.getItem('songswipe_user_id');
@@ -651,8 +715,10 @@ SongSwipe
 
         let isAuthenticatedAccount = localStorage.getItem('songswipe_is_authenticated') === 'true';
         let isEmailVerified = localStorage.getItem('songswipe_email_verified') === 'true';
+        let authProvider = localStorage.getItem('songswipe_auth_provider') || 'email';
         let userCountry = localStorage.getItem(`songswipe_country_${userId}`) || '';
         let authModalMode = 'signup';
+        let pendingGoogleAuthPayload = null;
 
         async function parseWorkerResponse(response) {
             const rawText = await response.text();
@@ -682,8 +748,8 @@ SongSwipe
             }
 
             if (isEmailVerified) {
-                resendBtn.remove();
-                statusEl.textContent = 'Email Verified';
+                resendBtn.classList.add('hidden');
+                statusEl.textContent = authProvider === 'google' ? 'Google Verified' : 'Email Verified';
                 statusEl.className = 'text-xs text-emerald-400';
                 return;
             }
@@ -742,6 +808,8 @@ SongSwipe
             authModalMode = mode;
             clearAuthMessages();
             document.getElementById('authVerificationStep').classList.add('hidden');
+            document.getElementById('googleAgeConfirmStep').classList.add('hidden');
+            document.getElementById('googleAuthSection').classList.remove('hidden');
             document.getElementById('authFormContainer').classList.remove('hidden');
             document.getElementById('authModeTabs').classList.remove('hidden');
 
@@ -751,6 +819,7 @@ SongSwipe
             const forgotBtn = document.getElementById('forgotPasswordBtn');
             const submitBtn = document.getElementById('authSubmitBtn');
             const title = document.getElementById('authModalTitle');
+            const googleBtnLabel = document.getElementById('googleAuthBtnLabel');
 
             if (mode === 'signup') {
                 tabSignUp.className = "py-2 rounded-lg bg-emerald-500 text-slate-950 transition";
@@ -759,6 +828,7 @@ SongSwipe
                 forgotBtn.classList.add('hidden');
                 submitBtn.textContent = "Create Account & Send Verification Email";
                 title.textContent = "Create Your Account";
+                if (googleBtnLabel) googleBtnLabel.textContent = "Sign up with Google";
             } else {
                 tabSignIn.className = "py-2 rounded-lg bg-emerald-500 text-slate-950 transition";
                 tabSignUp.className = "py-2 rounded-lg text-slate-400 hover:text-white transition";
@@ -766,6 +836,7 @@ SongSwipe
                 forgotBtn.classList.remove('hidden');
                 submitBtn.textContent = "Sign In";
                 title.textContent = "Sign In to SongSwipe";
+                if (googleBtnLabel) googleBtnLabel.textContent = "Continue with Google";
             }
         }
 
@@ -778,6 +849,189 @@ SongSwipe
             document.getElementById('authModal').classList.add('hidden');
             clearAuthMessages();
         }
+
+        // --- GOOGLE OAUTH FLOW (SIGN UP & SIGN IN) ---
+        async function handleGoogleAuthStart() {
+            clearAuthMessages();
+            const googleBtn = document.getElementById('googleAuthBtn');
+            if (googleBtn) googleBtn.disabled = true;
+
+            try {
+                const redirectUri = `${window.location.origin}${window.location.pathname}`;
+                const state = `songswipe_google_${authModalMode}`;
+
+                // Ask Worker for the configured Google OAuth URL (keeps client secrets & Firebase/OAuth config centralized)
+                const res = await fetch(`${WORKER_BASE_URL}/auth/google/url?redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`);
+                if (res.ok) {
+                    const data = await parseWorkerResponse(res);
+                    if (data.url) {
+                        sessionStorage.setItem('songswipe_google_oauth_state', state);
+                        window.location.assign(data.url);
+                        return;
+                    }
+                }
+
+                // Fallback: construct standard Google OAuth 2.0 URL directly if VITE_GOOGLE_CLIENT_ID is present
+                if (GOOGLE_CLIENT_ID) {
+                    sessionStorage.setItem('songswipe_google_oauth_state', state);
+                    const params = new URLSearchParams({
+                        client_id: GOOGLE_CLIENT_ID,
+                        redirect_uri: redirectUri,
+                        response_type: 'code',
+                        scope: 'openid email profile',
+                        access_type: 'offline',
+                        prompt: 'select_account',
+                        state
+                    });
+                    window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+                    return;
+                }
+
+                throw new Error("Google Sign-In is not configured on the server yet. Please check Worker /auth/google/url.");
+            } catch (err) {
+                showAuthError(err.message);
+                if (googleBtn) googleBtn.disabled = false;
+            }
+        }
+
+        async function processGoogleOAuthCallbackIfPresent() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            const state = urlParams.get('state') || '';
+            const oauthError = urlParams.get('error');
+
+            if (!state.startsWith('songswipe_google') && !code && !oauthError) {
+                return;
+            }
+
+            // Clean sensitive query params from address bar immediately
+            const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+            window.history.replaceState({}, document.title, cleanUrl);
+
+            if (oauthError) {
+                showAuthModal('signin');
+                showAuthError(`Google sign-in was cancelled or denied (${oauthError}).`);
+                return;
+            }
+
+            if (!code) return;
+
+            showGlobalLoading(true, "Syncing your Google account...");
+            try {
+                const response = await fetch(`${WORKER_BASE_URL}/auth/google`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        code,
+                        redirectUri: cleanUrl
+                    })
+                });
+                const data = await parseWorkerResponse(response);
+
+                if (!response.ok || data.error) {
+                    throw new Error(data.error?.message || data.error || "Google authentication failed.");
+                }
+
+                const resolvedUid = data.localId || data.uid;
+                if (!resolvedUid) {
+                    throw new Error("Google authentication did not return a valid account ID.");
+                }
+
+                const isNewUser = Boolean(data.isNewUser) && !localStorage.getItem(`songswipe_google_onboarded_${resolvedUid}`);
+                if (isNewUser) {
+                    pendingGoogleAuthPayload = {
+                        uid: resolvedUid,
+                        idToken: data.idToken || '',
+                        suggestedName: data.displayName || ''
+                    };
+                    showGlobalLoading(false);
+                    showAuthModal('signup');
+                    document.getElementById('googleAuthSection').classList.add('hidden');
+                    document.getElementById('authFormContainer').classList.add('hidden');
+                    document.getElementById('authModeTabs').classList.add('hidden');
+                    document.getElementById('googleAgeConfirmStep').classList.remove('hidden');
+                    return;
+                }
+
+                finalizeGoogleSignIn(resolvedUid, data.idToken || '', data.displayName || '', '');
+                showGlobalLoading(false);
+            } catch (err) {
+                showGlobalLoading(false);
+                showAuthModal('signin');
+                showAuthError(err.message);
+            }
+        }
+
+        function completeGoogleAccountSetup() {
+            clearAuthMessages();
+            if (!pendingGoogleAuthPayload) {
+                showAuthError("Google session expired. Please click Continue with Google again.");
+                return;
+            }
+            const isOver16 = document.getElementById('googleAgeConfirmCheckbox').checked;
+            if (!isOver16) {
+                showAuthError("You must confirm that you are 16 years of age or older to create an account.");
+                return;
+            }
+            const country = document.getElementById('googleCountrySelect').value;
+            const { uid, idToken, suggestedName } = pendingGoogleAuthPayload;
+            pendingGoogleAuthPayload = null;
+            localStorage.setItem(`songswipe_google_onboarded_${uid}`, 'true');
+            finalizeGoogleSignIn(uid, idToken, suggestedName, country);
+        }
+
+        function finalizeGoogleSignIn(resolvedUid, idToken, suggestedName, country) {
+            migrateGuestDataToUid(userId, resolvedUid);
+
+            userId = resolvedUid;
+            isAuthenticatedAccount = true;
+            isEmailVerified = true;
+            authProvider = 'google';
+
+            const existingName = localStorage.getItem(`songswipe_display_name_${userId}`);
+            userDisplayName = existingName || (suggestedName ? suggestedName.slice(0, 30) : generateDefaultDisplayName());
+
+            if (idToken) {
+                sessionStorage.setItem('songswipe_id_token', idToken);
+            }
+            localStorage.setItem('songswipe_user_id', userId);
+            localStorage.setItem(`songswipe_display_name_${userId}`, userDisplayName);
+            localStorage.setItem('songswipe_is_authenticated', 'true');
+            localStorage.setItem('songswipe_email_verified', 'true');
+            localStorage.setItem('songswipe_auth_provider', 'google');
+            localStorage.removeItem(`songswipe_verify_expires_${userId}`);
+            if (country) {
+                userCountry = country;
+                localStorage.setItem(`songswipe_country_${userId}`, country);
+            }
+
+            updateNavAuthDisplay();
+            closeAuthModal();
+            showStatus(`Google account synced! Welcome, ${userDisplayName}!`);
+            if (!document.getElementById('view-profile').classList.contains('hidden')) {
+                showProfilePage();
+            }
+        }
+
+        // Listen for optional popup postMessage auth completion from Worker
+        window.addEventListener('message', (event) => {
+            if (!event.data || event.data.type !== 'SONGSWIPE_GOOGLE_AUTH') return;
+            const { uid, idToken, displayName, isNewUser, error } = event.data;
+            if (error) {
+                showAuthError(error);
+                return;
+            }
+            if (!uid) return;
+            if (isNewUser && !localStorage.getItem(`songswipe_google_onboarded_${uid}`)) {
+                pendingGoogleAuthPayload = { uid, idToken: idToken || '', suggestedName: displayName || '' };
+                document.getElementById('googleAuthSection').classList.add('hidden');
+                document.getElementById('authFormContainer').classList.add('hidden');
+                document.getElementById('authModeTabs').classList.add('hidden');
+                document.getElementById('googleAgeConfirmStep').classList.remove('hidden');
+            } else {
+                finalizeGoogleSignIn(uid, idToken || '', displayName || '', '');
+            }
+        });
 
         async function submitAuthForm() {
             if (authModalMode === 'signup') {
@@ -836,6 +1090,7 @@ SongSwipe
                 userDisplayName = defaultHandle;
                 isAuthenticatedAccount = true;
                 isEmailVerified = false;
+                authProvider = 'email';
                 userCountry = country;
 
                 if (data.idToken) {
@@ -847,12 +1102,14 @@ SongSwipe
                 localStorage.setItem(`songswipe_display_name_${userId}`, userDisplayName);
                 localStorage.setItem('songswipe_is_authenticated', 'true');
                 localStorage.setItem('songswipe_email_verified', 'false');
+                localStorage.setItem('songswipe_auth_provider', 'email');
                 if (country) localStorage.setItem(`songswipe_country_${userId}`, country);
 
                 document.getElementById('authEmailInput').value = '';
                 document.getElementById('authPasswordInput').value = '';
                 document.getElementById('authConfirmPasswordInput').value = '';
 
+                document.getElementById('googleAuthSection').classList.add('hidden');
                 document.getElementById('authFormContainer').classList.add('hidden');
                 document.getElementById('authModeTabs').classList.add('hidden');
                 document.getElementById('pendingDefaultHandle').textContent = defaultHandle;
@@ -958,6 +1215,7 @@ SongSwipe
                 userId = resolvedUid;
                 isAuthenticatedAccount = true;
                 isEmailVerified = true;
+                authProvider = 'email';
                 userDisplayName = localStorage.getItem(`songswipe_display_name_${userId}`) || generateDefaultDisplayName();
 
                 if (data.idToken) {
@@ -967,6 +1225,7 @@ SongSwipe
                 localStorage.setItem(`songswipe_display_name_${userId}`, userDisplayName);
                 localStorage.setItem('songswipe_is_authenticated', 'true');
                 localStorage.setItem('songswipe_email_verified', 'true');
+                localStorage.setItem('songswipe_auth_provider', 'email');
 
                 document.getElementById('authEmailInput').value = '';
                 document.getElementById('authPasswordInput').value = '';
@@ -986,12 +1245,14 @@ SongSwipe
             sessionStorage.removeItem('songswipe_id_token');
             isAuthenticatedAccount = false;
             isEmailVerified = false;
+            authProvider = 'email';
             userId = 'user_' + Math.random().toString(36).substring(2, 15);
             userDisplayName = generateDefaultDisplayName();
             localStorage.setItem('songswipe_user_id', userId);
             localStorage.setItem(`songswipe_display_name_${userId}`, userDisplayName);
             localStorage.removeItem('songswipe_is_authenticated');
             localStorage.removeItem('songswipe_email_verified');
+            localStorage.removeItem('songswipe_auth_provider');
             updateNavAuthDisplay();
             showStatus("You have signed out.");
             showProfilePage();
@@ -1007,6 +1268,27 @@ SongSwipe
                 const oldVotes = localStorage.getItem(`songswipe_total_votes_${oldUid}`);
                 if (oldVotes && !localStorage.getItem(`songswipe_total_votes_${newUid}`)) {
                     localStorage.setItem(`songswipe_total_votes_${newUid}`, oldVotes);
+                }
+                // Migrate per-artist ratings, records, swipes, progress, and exclusions
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (!key) continue;
+                    const prefixes = [
+                        `songswipe_ratings_${oldUid}_`,
+                        `songswipe_records_${oldUid}_`,
+                        `songswipe_swipes_${oldUid}_`,
+                        `songswipe_progress_${oldUid}_`,
+                        `songswipe_exclusions_${oldUid}_`
+                    ];
+                    for (const prefix of prefixes) {
+                        if (key.startsWith(prefix)) {
+                            const suffix = key.slice(prefix.length);
+                            const newPrefix = prefix.replace(oldUid, newUid);
+                            if (!localStorage.getItem(`${newPrefix}${suffix}`)) {
+                                localStorage.setItem(`${newPrefix}${suffix}`, localStorage.getItem(key));
+                            }
+                        }
+                    }
                 }
             } catch (e) {}
         }
@@ -1451,15 +1733,26 @@ SongSwipe
 
             const statusText = document.getElementById('profileAccountStatusText');
             const verifyBadge = document.getElementById('profileVerificationBadge');
+            const providerBadge = document.getElementById('profileProviderBadge');
             const manageBtn = document.getElementById('profileManageAuthBtn');
             const signOutBtn = document.getElementById('profileSignOutBtn');
             const metaTags = document.getElementById('profileMetaTags');
 
             if (isAuthenticatedAccount && isEmailVerified) {
-                statusText.textContent = "Verified Cloud Account (Email hidden for privacy)";
-                verifyBadge.textContent = "Email Verified";
+                statusText.textContent = authProvider === 'google'
+                    ? "Verified Google Cloud Account (Email hidden for privacy)"
+                    : "Verified Cloud Account (Email hidden for privacy)";
+                verifyBadge.textContent = authProvider === 'google' ? "Google Synced" : "Email Verified";
                 verifyBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
                 verifyBadge.classList.remove('hidden');
+
+                if (authProvider === 'google') {
+                    providerBadge.innerHTML = `<i class="fa-brands fa-google text-emerald-400 mr-1"></i> Google`;
+                    providerBadge.classList.remove('hidden');
+                } else {
+                    providerBadge.classList.add('hidden');
+                }
+
                 manageBtn.classList.add('hidden');
                 signOutBtn.classList.remove('hidden');
             } else if (isAuthenticatedAccount && !isEmailVerified) {
@@ -1467,8 +1760,10 @@ SongSwipe
                 verifyBadge.textContent = "Unverified";
                 verifyBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20";
                 verifyBadge.classList.remove('hidden');
+                providerBadge.classList.add('hidden');
                 manageBtn.textContent = "Complete Verification";
                 manageBtn.onclick = () => {
+                    document.getElementById('googleAuthSection').classList.add('hidden');
                     document.getElementById('authFormContainer').classList.add('hidden');
                     document.getElementById('authModeTabs').classList.add('hidden');
                     document.getElementById('pendingDefaultHandle').textContent = userDisplayName;
@@ -1478,8 +1773,9 @@ SongSwipe
                 manageBtn.classList.remove('hidden');
                 signOutBtn.classList.remove('hidden');
             } else {
-                statusText.textContent = "Guest Session (Create an account to sync across devices)";
+                statusText.textContent = "Guest Session (Create an account or sign in with Google to sync across devices)";
                 verifyBadge.classList.add('hidden');
+                providerBadge.classList.add('hidden');
                 manageBtn.textContent = "Create Account / Sign In";
                 manageBtn.onclick = () => showAuthModal('signup');
                 manageBtn.classList.remove('hidden');
@@ -2483,6 +2779,8 @@ SongSwipe
         window.closeAuthModal = closeAuthModal;
         window.submitAuthForm = submitAuthForm;
         window.setAuthModalMode = setAuthModalMode;
+        window.handleGoogleAuthStart = handleGoogleAuthStart;
+        window.completeGoogleAccountSetup = completeGoogleAccountSetup;
         window.verifyEmailAndCompleteSetup = verifyEmailAndCompleteSetup;
         window.handleResendVerificationEmail = handleResendVerificationEmail;
         window.handleForgotPassword = handleForgotPassword;
@@ -2491,8 +2789,9 @@ SongSwipe
         window.hideStatus = hideStatus;
         window.downloadDebugLog = downloadDebugLog;
 
-        window.addEventListener('DOMContentLoaded', () => {
+        window.addEventListener('DOMContentLoaded', async () => {
             logDebug(`SongSwipe initialized (${APP_VERSION}).`);
+            await processGoogleOAuthCallbackIfPresent();
             spotifyClient.initToken();
             renderHomeGlobalStats();
             updateNavAuthDisplay();
