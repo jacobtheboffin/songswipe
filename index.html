@@ -682,7 +682,6 @@ SongSwipe
             }
 
             if (isEmailVerified) {
-                // Once verified, the resend option disappears completely
                 resendBtn.remove();
                 statusEl.textContent = 'Email Verified';
                 statusEl.className = 'text-xs text-emerald-400';
@@ -2468,6 +2467,7 @@ SongSwipe
         window.handleSearchKeyDown = handleSearchKeyDown;
         window.handleCardClick = handleCardClick;
         window.setRankingMode = setRankingMode;
+        window.handleRankAllClick = handleRankAllClick;
         window.startEloRanking = startEloRanking;
         window.undoLastVote = undoLastVote;
         window.jumpToCategory = jumpToCategory;
