@@ -1696,13 +1696,26 @@ SongSwipe
         }
 
         function handleRankAllClick() {
-            if (!currentArtist || allUniqueSongs.length === 0) return;
-            if (storageClient.getArtistSwipes(currentArtist.id) > 0) startEloRanking('all');
-            else openCurateAllSongs();
+            if (!currentArtist) {
+                showStatus("Please select an artist first before ranking.", true);
+                return;
+            }
+            if (!allUniqueSongs || allUniqueSongs.length < 2) {
+                showStatus(`Not enough tracks loaded for ${currentArtist.name}. Try "Refresh Spotify Data".`, true);
+                return;
+            }
+            if (storageClient.getArtistSwipes(currentArtist.id) > 0) {
+                startEloRanking('all');
+            } else {
+                openCurateAllSongs();
+            }
         }
 
         function openCurateAllSongs() {
-            if (!currentArtist || allUniqueSongs.length === 0) return;
+            if (!currentArtist || !allUniqueSongs || allUniqueSongs.length === 0) {
+                showStatus("No tracks available to curate. Please select an artist first.", true);
+                return;
+            }
             hideAllViews();
             renderCurateAlbums(artistAlbums);
             document.getElementById('view-curate-all').classList.remove('hidden');
@@ -1820,40 +1833,57 @@ SongSwipe
         }
 
         async function startEloRanking(mode, albumId = null) {
-            hideStatus();
-            activeTracksPool = [];
-            eloScores = {};
-            comparedSongPairs.clear();
-            roundCounter = 1;
-            lastVoteState = null;
-            hasUndoneLast = false;
-            document.getElementById('undoBtn').classList.add('hidden');
+            try {
+                hideStatus();
+                if (!currentArtist) {
+                    showStatus("Artist session missing. Please search and select the artist again.", true);
+                    return;
+                }
 
-            const exclusions = storageClient.getUserExclusions(currentArtist.id);
-            if (mode === 'album' && albumId) activeTracksPool = await spotifyClient.getAlbumTracks(albumId);
-            else activeTracksPool = allUniqueSongs.filter(song => !exclusions.excludedAlbums.includes(song.albumId) && !exclusions.excludedSongs.includes(song.id));
+                activeTracksPool = [];
+                eloScores = {};
+                comparedSongPairs.clear();
+                roundCounter = 1;
+                lastVoteState = null;
+                hasUndoneLast = false;
+                document.getElementById('undoBtn').classList.add('hidden');
 
-            if (activeTracksPool.length < 2) {
-                showStatus(`Could not find at least 2 active tracks for this selection.`, true);
-                return;
+                const exclusions = storageClient.getUserExclusions(currentArtist.id);
+                if (mode === 'album' && albumId) {
+                    activeTracksPool = await spotifyClient.getAlbumTracks(albumId);
+                } else {
+                    activeTracksPool = allUniqueSongs.filter(
+                        song => !exclusions.excludedAlbums.includes(song.albumId) && !exclusions.excludedSongs.includes(song.id)
+                    );
+                }
+
+                if (!activeTracksPool || activeTracksPool.length < 2) {
+                    showStatus("Need at least 2 tracks in this selection to start ranking (singles with 1 track cannot be matched head-to-head).", true);
+                    return;
+                }
+
+                const savedRatings = storageClient.getUserRatings(currentArtist.id);
+                activeTracksPool.forEach(t => {
+                    eloScores[t.id] = savedRatings[t.id] || 1200;
+                });
+
+                const N = activeTracksPool.length;
+                casualTarget = Math.max(5, Math.round(N * Math.log2(Math.max(2, N)) * 0.75));
+                totalPossiblePairs = (N * (N - 1)) / 2;
+                hardcoreTarget = Math.min(totalPossiblePairs, Math.max(casualTarget * 2, Math.round(N * Math.pow(Math.log2(Math.max(2, N)), 2) * 0.4)));
+
+                const savedProg = storageClient.getUserProgress(currentArtist.id);
+                roundCounter = savedProg.roundCounter || 1;
+                comparedSongPairs = new Set(savedProg.comparedPairs || []);
+
+                hideAllViews();
+                document.getElementById('view-elo').classList.remove('hidden');
+                updateProgressBars();
+                nextMatchup();
+            } catch (err) {
+                logDebug("startEloRanking failed", { message: err.message });
+                showStatus(`Could not start ranking: ${err.message}`, true);
             }
-
-            const savedRatings = storageClient.getUserRatings(currentArtist.id);
-            activeTracksPool.forEach(t => eloScores[t.id] = savedRatings[t.id] || 1200);
-
-            const N = activeTracksPool.length;
-            casualTarget = Math.max(5, Math.round(N * Math.log2(Math.max(2, N)) * 0.75));
-            totalPossiblePairs = (N * (N - 1)) / 2;
-            hardcoreTarget = Math.min(totalPossiblePairs, Math.max(casualTarget * 2, Math.round(N * Math.pow(Math.log2(Math.max(2, N)), 2) * 0.4)));
-
-            const savedProg = storageClient.getUserProgress(currentArtist.id);
-            roundCounter = savedProg.roundCounter;
-            comparedSongPairs = new Set(savedProg.comparedPairs);
-
-            hideAllViews();
-            document.getElementById('view-elo').classList.remove('hidden');
-            updateProgressBars();
-            nextMatchup();
         }
 
         function updateProgressBars() {
