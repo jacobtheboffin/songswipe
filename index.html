@@ -717,6 +717,28 @@ SongSwipe
         let authModalMode = 'signup';
         let pendingGoogleAuthPayload = null;
 
+        function generateSingleUseOAuthState(mode) {
+            const nonce = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                ? crypto.randomUUID()
+                : Array.from(crypto.getRandomValues(new Uint8Array(16)))
+                    .map(b => b.toString(16).padStart(2, '0'))
+                    .join('');
+            const state = `songswipe_google_${mode}_${nonce}`;
+            sessionStorage.setItem('songswipe_expected_oauth_state', state);
+            localStorage.setItem('songswipe_expected_oauth_state', state);
+            return state;
+        }
+
+        function consumeAndValidateOAuthState(returnedState) {
+            const expectedFromSession = sessionStorage.getItem('songswipe_expected_oauth_state');
+            const expectedFromLocal = localStorage.getItem('songswipe_expected_oauth_state');
+            sessionStorage.removeItem('songswipe_expected_oauth_state');
+            localStorage.removeItem('songswipe_expected_oauth_state');
+
+            if (!returnedState || returnedState.length < 16) return false;
+            return returnedState === expectedFromSession || returnedState === expectedFromLocal;
+        }
+
         async function parseWorkerResponse(response) {
             const rawText = await response.text();
             let data = {};
@@ -768,7 +790,6 @@ SongSwipe
 
             let response = await fetch(url, { ...options, headers });
 
-            // Retry once with refreshed token if expired
             if (response.status === 401 && isAuthenticatedAccount) {
                 const refreshedToken = await getValidIdToken(true);
                 if (refreshedToken) {
@@ -783,7 +804,6 @@ SongSwipe
             if (!isAuthenticatedAccount) return;
             const token = await getValidIdToken(false);
             if (!token) {
-                // Keep existing userId & local vote history intact; prompt re-auth smoothly if needed
                 return;
             }
             try {
@@ -938,7 +958,7 @@ SongSwipe
             clearAuthMessages();
         }
 
-        // --- GOOGLE OAUTH FLOW (SIGN UP & SIGN IN) ---
+        // --- GOOGLE OAUTH FLOW WITH SINGLE-USE NONCE STATE ---
         async function handleGoogleAuthStart() {
             clearAuthMessages();
             const googleBtn = document.getElementById('googleAuthBtn');
@@ -946,20 +966,18 @@ SongSwipe
 
             try {
                 const redirectUri = `${window.location.origin}${window.location.pathname}`;
-                const state = `songswipe_google_${authModalMode}`;
+                const state = generateSingleUseOAuthState(authModalMode);
 
                 const res = await fetch(`${WORKER_BASE_URL}/auth/google/url?redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`);
                 if (res.ok) {
                     const data = await parseWorkerResponse(res);
                     if (data.url) {
-                        sessionStorage.setItem('songswipe_google_oauth_state', state);
                         window.location.assign(data.url);
                         return;
                     }
                 }
 
                 if (GOOGLE_CLIENT_ID) {
-                    sessionStorage.setItem('songswipe_google_oauth_state', state);
                     const params = new URLSearchParams({
                         client_id: GOOGLE_CLIENT_ID,
                         redirect_uri: redirectUri,
@@ -993,9 +1011,17 @@ SongSwipe
             const cleanUrl = `${window.location.origin}${window.location.pathname}`;
             window.history.replaceState({}, document.title, cleanUrl);
 
+            const isValidState = consumeAndValidateOAuthState(state);
+
             if (oauthError) {
                 showAuthModal('signin');
                 showAuthError(`Google sign-in was cancelled or denied (${oauthError}).`);
+                return;
+            }
+
+            if (!isValidState) {
+                showAuthModal('signin');
+                showAuthError("Security check failed: invalid or expired sign-in state. Please click Continue with Google again.");
                 return;
             }
 
@@ -1008,7 +1034,8 @@ SongSwipe
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         code,
-                        redirectUri: cleanUrl
+                        redirectUri: cleanUrl,
+                        state
                     })
                 });
                 const data = await parseWorkerResponse(response);
@@ -1890,7 +1917,6 @@ SongSwipe
                 ${savedCountry ? `<span class="bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg"><i class="fa-solid fa-earth-americas text-cyan-400 mr-1"></i> Country: ${savedCountry}</span>` : ''}
             `;
 
-            // Merge local and cloud D1 history so existing user vote history is never lost
             let totalVotes = parseInt(localStorage.getItem(`songswipe_total_votes_${userId}`) || '0');
             const totalTopPicked = parseInt(localStorage.getItem(`songswipe_top_picked_${userId}`) || '0');
             const totalBottomPicked = parseInt(localStorage.getItem(`songswipe_bottom_picked_${userId}`) || '0');
@@ -2441,7 +2467,6 @@ SongSwipe
             updateArtistBannerStats();
             nextMatchup();
 
-            // Sync vote to D1 backend with verified token
             try {
                 await authorizedWorkerFetch(`${WORKER_BASE_URL}/api/vote`, {
                     method: 'POST',
