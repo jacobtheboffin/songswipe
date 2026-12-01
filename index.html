@@ -198,7 +198,7 @@
                 </div>
             </div>
 
-            <!-- Account Status (Moved to Bottom of Account Page) -->
+            <!-- Account Status (Bottom of Account Page) -->
             <div class="bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-800 shadow-xl">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
@@ -728,6 +728,85 @@ SongSwipe
             return data;
         }
 
+        function storeSessionTokens(idToken, refreshToken) {
+            if (idToken) sessionStorage.setItem('songswipe_id_token', idToken);
+            if (refreshToken) localStorage.setItem('songswipe_refresh_token', refreshToken);
+        }
+
+        async function getValidIdToken(forceRefresh = false) {
+            if (!isAuthenticatedAccount) return null;
+            let idToken = sessionStorage.getItem('songswipe_id_token');
+            if (idToken && !forceRefresh) return idToken;
+
+            const refreshToken = localStorage.getItem('songswipe_refresh_token');
+            if (!refreshToken) return null;
+
+            try {
+                const res = await fetch(`${WORKER_BASE_URL}/auth/refresh`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ refreshToken })
+                });
+                if (!res.ok) return null;
+                const data = await parseWorkerResponse(res);
+                if (data.idToken) {
+                    storeSessionTokens(data.idToken, data.refreshToken || refreshToken);
+                    return data.idToken;
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        async function authorizedWorkerFetch(url, options = {}) {
+            const headers = { ...(options.headers || {}) };
+            if (isAuthenticatedAccount) {
+                const token = await getValidIdToken(false);
+                if (token) {
+                    headers["Authorization"] = `Bearer ${token}`;
+                }
+            }
+
+            let response = await fetch(url, { ...options, headers });
+
+            // Retry once with refreshed token if expired
+            if (response.status === 401 && isAuthenticatedAccount) {
+                const refreshedToken = await getValidIdToken(true);
+                if (refreshedToken) {
+                    headers["Authorization"] = `Bearer ${refreshedToken}`;
+                    response = await fetch(url, { ...options, headers });
+                }
+            }
+            return response;
+        }
+
+        async function syncSessionWithServer() {
+            if (!isAuthenticatedAccount) return;
+            const token = await getValidIdToken(false);
+            if (!token) {
+                // Keep existing userId & local vote history intact; prompt re-auth smoothly if needed
+                return;
+            }
+            try {
+                const res = await fetch(`${WORKER_BASE_URL}/auth/me`, {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    const data = await parseWorkerResponse(res);
+                    if (data.uid && data.uid !== userId) {
+                        migrateGuestDataToUid(userId, data.uid);
+                        userId = data.uid;
+                        localStorage.setItem('songswipe_user_id', userId);
+                    }
+                    isEmailVerified = Boolean(data.emailVerified);
+                    localStorage.setItem('songswipe_email_verified', isEmailVerified ? 'true' : 'false');
+                    if (isEmailVerified) {
+                        localStorage.removeItem(`songswipe_verify_expires_${userId}`);
+                    }
+                    updateNavAuthDisplay();
+                }
+            } catch (e) {}
+        }
+
         function isVerificationExpired() {
             const expiresAt = Number(localStorage.getItem(`songswipe_verify_expires_${userId}`) || '0');
             return !isEmailVerified && expiresAt > 0 && Date.now() > expiresAt;
@@ -948,6 +1027,7 @@ SongSwipe
                     pendingGoogleAuthPayload = {
                         uid: resolvedUid,
                         idToken: data.idToken || '',
+                        refreshToken: data.refreshToken || '',
                         suggestedName: data.displayName || ''
                     };
                     showGlobalLoading(false);
@@ -960,7 +1040,7 @@ SongSwipe
                     return;
                 }
 
-                finalizeGoogleSignIn(resolvedUid, data.idToken || '', data.displayName || '', '');
+                finalizeGoogleSignIn(resolvedUid, data.idToken || '', data.refreshToken || '', data.displayName || '', '');
                 showGlobalLoading(false);
             } catch (err) {
                 showGlobalLoading(false);
@@ -982,13 +1062,13 @@ SongSwipe
                 return;
             }
             const country = document.getElementById('googleCountrySelect').value;
-            const { uid, idToken, suggestedName } = pendingGoogleAuthPayload;
+            const { uid, idToken, refreshToken, suggestedName } = pendingGoogleAuthPayload;
             pendingGoogleAuthPayload = null;
             localStorage.setItem(`songswipe_google_onboarded_${uid}`, 'true');
-            finalizeGoogleSignIn(uid, idToken, suggestedName, country);
+            finalizeGoogleSignIn(uid, idToken, refreshToken, suggestedName, country);
         }
 
-        function finalizeGoogleSignIn(resolvedUid, idToken, suggestedName, country) {
+        function finalizeGoogleSignIn(resolvedUid, idToken, refreshToken, suggestedName, country) {
             migrateGuestDataToUid(userId, resolvedUid);
 
             userId = resolvedUid;
@@ -999,9 +1079,7 @@ SongSwipe
             const existingName = localStorage.getItem(`songswipe_display_name_${userId}`);
             userDisplayName = existingName || (suggestedName ? suggestedName.slice(0, 30) : generateDefaultDisplayName());
 
-            if (idToken) {
-                sessionStorage.setItem('songswipe_id_token', idToken);
-            }
+            storeSessionTokens(idToken, refreshToken);
             localStorage.setItem('songswipe_user_id', userId);
             localStorage.setItem(`songswipe_display_name_${userId}`, userDisplayName);
             localStorage.setItem('songswipe_is_authenticated', 'true');
@@ -1023,20 +1101,20 @@ SongSwipe
 
         window.addEventListener('message', (event) => {
             if (!event.data || event.data.type !== 'SONGSWIPE_GOOGLE_AUTH') return;
-            const { uid, idToken, displayName, isNewUser, error } = event.data;
+            const { uid, idToken, refreshToken, displayName, isNewUser, error } = event.data;
             if (error) {
                 showAuthError(error);
                 return;
             }
             if (!uid) return;
             if (isNewUser && !localStorage.getItem(`songswipe_google_onboarded_${uid}`)) {
-                pendingGoogleAuthPayload = { uid, idToken: idToken || '', suggestedName: displayName || '' };
+                pendingGoogleAuthPayload = { uid, idToken: idToken || '', refreshToken: refreshToken || '', suggestedName: displayName || '' };
                 document.getElementById('googleAuthSection').classList.add('hidden');
                 document.getElementById('authFormContainer').classList.add('hidden');
                 document.getElementById('authModeTabs').classList.add('hidden');
                 document.getElementById('googleAgeConfirmStep').classList.remove('hidden');
             } else {
-                finalizeGoogleSignIn(uid, idToken || '', displayName || '', '');
+                finalizeGoogleSignIn(uid, idToken || '', refreshToken || '', displayName || '', '');
             }
         });
 
@@ -1100,9 +1178,7 @@ SongSwipe
                 authProvider = 'email';
                 userCountry = country;
 
-                if (data.idToken) {
-                    sessionStorage.setItem('songswipe_id_token', data.idToken);
-                }
+                storeSessionTokens(data.idToken || '', data.refreshToken || '');
                 const expiresAt = data.expiresAt || (Date.now() + 24 * 60 * 60 * 1000);
                 localStorage.setItem(`songswipe_verify_expires_${userId}`, String(expiresAt));
                 localStorage.setItem('songswipe_user_id', userId);
@@ -1131,7 +1207,7 @@ SongSwipe
 
         async function handleResendVerificationEmail() {
             clearAuthMessages();
-            const idToken = sessionStorage.getItem('songswipe_id_token');
+            const idToken = await getValidIdToken(false);
             try {
                 const response = await fetch(`${WORKER_BASE_URL}/auth/send-verification`, {
                     method: "POST",
@@ -1183,6 +1259,22 @@ SongSwipe
 
         async function verifyEmailAndCompleteSetup() {
             clearAuthMessages();
+            try {
+                const token = await getValidIdToken(true);
+                if (token) {
+                    const res = await fetch(`${WORKER_BASE_URL}/auth/me`, {
+                        headers: { "Authorization": `Bearer ${token}` }
+                    });
+                    if (res.ok) {
+                        const data = await parseWorkerResponse(res);
+                        if (!data.emailVerified) {
+                            showAuthError("Your email is not verified yet. Please click the verification link in your inbox first, then try again.");
+                            return;
+                        }
+                    }
+                }
+            } catch (e) {}
+
             isEmailVerified = true;
             localStorage.setItem('songswipe_email_verified', 'true');
             localStorage.removeItem(`songswipe_verify_expires_${userId}`);
@@ -1221,17 +1313,15 @@ SongSwipe
 
                 userId = resolvedUid;
                 isAuthenticatedAccount = true;
-                isEmailVerified = true;
+                isEmailVerified = data.emailVerified !== undefined ? Boolean(data.emailVerified) : true;
                 authProvider = 'email';
                 userDisplayName = localStorage.getItem(`songswipe_display_name_${userId}`) || generateDefaultDisplayName();
 
-                if (data.idToken) {
-                    sessionStorage.setItem('songswipe_id_token', data.idToken);
-                }
+                storeSessionTokens(data.idToken || '', data.refreshToken || '');
                 localStorage.setItem('songswipe_user_id', userId);
                 localStorage.setItem(`songswipe_display_name_${userId}`, userDisplayName);
                 localStorage.setItem('songswipe_is_authenticated', 'true');
-                localStorage.setItem('songswipe_email_verified', 'true');
+                localStorage.setItem('songswipe_email_verified', isEmailVerified ? 'true' : 'false');
                 localStorage.setItem('songswipe_auth_provider', 'email');
 
                 document.getElementById('authEmailInput').value = '';
@@ -1250,6 +1340,7 @@ SongSwipe
 
         async function handleSignOut() {
             sessionStorage.removeItem('songswipe_id_token');
+            localStorage.removeItem('songswipe_refresh_token');
             isAuthenticatedAccount = false;
             isEmailVerified = false;
             authProvider = 'email';
@@ -1268,13 +1359,16 @@ SongSwipe
         function migrateGuestDataToUid(oldUid, newUid) {
             if (!oldUid || oldUid === newUid) return;
             try {
-                const oldArtists = localStorage.getItem(`songswipe_user_artists_${oldUid}`);
-                if (oldArtists && !localStorage.getItem(`songswipe_user_artists_${newUid}`)) {
-                    localStorage.setItem(`songswipe_user_artists_${newUid}`, oldArtists);
+                const oldArtists = JSON.parse(localStorage.getItem(`songswipe_user_artists_${oldUid}`) || 'null');
+                if (oldArtists) {
+                    const existingArtists = JSON.parse(localStorage.getItem(`songswipe_user_artists_${newUid}`) || '{}');
+                    const mergedArtists = { ...oldArtists, ...existingArtists };
+                    localStorage.setItem(`songswipe_user_artists_${newUid}`, JSON.stringify(mergedArtists));
                 }
-                const oldVotes = localStorage.getItem(`songswipe_total_votes_${oldUid}`);
-                if (oldVotes && !localStorage.getItem(`songswipe_total_votes_${newUid}`)) {
-                    localStorage.setItem(`songswipe_total_votes_${newUid}`, oldVotes);
+                const oldVotes = parseInt(localStorage.getItem(`songswipe_total_votes_${oldUid}`) || '0');
+                const existingVotes = parseInt(localStorage.getItem(`songswipe_total_votes_${newUid}`) || '0');
+                if (oldVotes > 0 && existingVotes === 0) {
+                    localStorage.setItem(`songswipe_total_votes_${newUid}`, String(oldVotes));
                 }
                 for (let i = 0; i < localStorage.length; i++) {
                     const key = localStorage.key(i);
@@ -1796,35 +1890,55 @@ SongSwipe
                 ${savedCountry ? `<span class="bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg"><i class="fa-solid fa-earth-americas text-cyan-400 mr-1"></i> Country: ${savedCountry}</span>` : ''}
             `;
 
+            // Merge local and cloud D1 history so existing user vote history is never lost
+            let totalVotes = parseInt(localStorage.getItem(`songswipe_total_votes_${userId}`) || '0');
+            const totalTopPicked = parseInt(localStorage.getItem(`songswipe_top_picked_${userId}`) || '0');
+            const totalBottomPicked = parseInt(localStorage.getItem(`songswipe_bottom_picked_${userId}`) || '0');
+            const mergedArtistsMap = { ...storageClient.getUserSwipedArtists() };
+
             try {
-                const totalVotes = parseInt(localStorage.getItem(`songswipe_total_votes_${userId}`) || '0');
-                const totalTopPicked = parseInt(localStorage.getItem(`songswipe_top_picked_${userId}`) || '0');
-                const totalBottomPicked = parseInt(localStorage.getItem(`songswipe_bottom_picked_${userId}`) || '0');
-                const swipedArtistsArr = Object.values(storageClient.getUserSwipedArtists())
-                    .sort((a, b) => b.swipesCount - a.swipesCount);
+                const res = await authorizedWorkerFetch(`${WORKER_BASE_URL}/api/user/profile/${userId}`);
+                if (res.ok) {
+                    const cloudProfile = await parseWorkerResponse(res);
+                    if (typeof cloudProfile.totalSwipes === 'number') {
+                        totalVotes = Math.max(totalVotes, cloudProfile.totalSwipes);
+                    }
+                    (cloudProfile.artists || []).forEach(cArt => {
+                        const existing = mergedArtistsMap[cArt.artist_id];
+                        mergedArtistsMap[cArt.artist_id] = {
+                            artistId: cArt.artist_id,
+                            artistName: cArt.artist_name || existing?.artistName || 'Unknown Artist',
+                            swipesCount: Math.max(existing?.swipesCount || 0, cArt.swipes_count || 0),
+                            lastSwiped: existing?.lastSwiped || Date.now()
+                        };
+                    });
+                }
+            } catch (e) {}
 
-                document.getElementById('profileTotalSwipes').textContent = totalVotes;
-                document.getElementById('profileTopSongsPicked').textContent = totalTopPicked;
-                document.getElementById('profileBottomSongsPicked').textContent = totalBottomPicked;
+            const swipedArtistsArr = Object.values(mergedArtistsMap)
+                .sort((a, b) => b.swipesCount - a.swipesCount);
 
-                const artistListEl = document.getElementById('profileArtistsList');
-                artistListEl.innerHTML = swipedArtistsArr.length > 0 ? swipedArtistsArr.map(art => {
-                    const tier = getRankerLevelForArtist(art.artistId, art.swipesCount);
-                    return `
-                        <div class="flex items-center justify-between p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 gap-3">
-                            <div class="min-w-0">
-                                <div class="font-bold text-white text-sm truncate">${art.artistName}</div>
-                                <div class="text-[11px] text-slate-400 mt-0.5">${art.swipesCount} swipes recorded</div>
-                            </div>
-                            <div class="flex items-center gap-2 flex-shrink-0">
-                                <span class="text-xs font-bold border px-2.5 py-1 rounded-lg flex items-center gap-1.5 ${tier.badgeClass}">
-                                    <i class="fa-solid ${tier.icon}"></i> ${tier.label}
-                                </span>
-                            </div>
+            document.getElementById('profileTotalSwipes').textContent = totalVotes;
+            document.getElementById('profileTopSongsPicked').textContent = totalTopPicked;
+            document.getElementById('profileBottomSongsPicked').textContent = totalBottomPicked;
+
+            const artistListEl = document.getElementById('profileArtistsList');
+            artistListEl.innerHTML = swipedArtistsArr.length > 0 ? swipedArtistsArr.map(art => {
+                const tier = getRankerLevelForArtist(art.artistId, art.swipesCount);
+                return `
+                    <div class="flex items-center justify-between p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 gap-3">
+                        <div class="min-w-0">
+                            <div class="font-bold text-white text-sm truncate">${art.artistName}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${art.swipesCount} swipes recorded</div>
                         </div>
-                    `;
-                }).join('') : `<p class="text-sm text-slate-400">No artists ranked yet. Search an artist above to start swiping!</p>`;
-            } catch (err) {}
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <span class="text-xs font-bold border px-2.5 py-1 rounded-lg flex items-center gap-1.5 ${tier.badgeClass}">
+                                <i class="fa-solid ${tier.icon}"></i> ${tier.label}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('') : `<p class="text-sm text-slate-400">No artists ranked yet. Search an artist above to start swiping!</p>`;
 
             showGlobalLoading(false);
             document.getElementById('view-profile').classList.remove('hidden');
@@ -2326,6 +2440,31 @@ SongSwipe
             storageClient.saveUserProgress(currentArtist.id, roundCounter, comparedSongPairs);
             updateArtistBannerStats();
             nextMatchup();
+
+            // Sync vote to D1 backend with verified token
+            try {
+                await authorizedWorkerFetch(`${WORKER_BASE_URL}/api/vote`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        winner: {
+                            id: winner.id,
+                            name: winner.name,
+                            albumName: winner.albumName,
+                            albumImg: winner.albumImg
+                        },
+                        loser: {
+                            id: loser.id,
+                            name: loser.name,
+                            albumName: loser.albumName,
+                            albumImg: loser.albumImg
+                        },
+                        artistId: currentArtist.id,
+                        artistName: currentArtist.name,
+                        userId
+                    })
+                });
+            } catch (e) {}
         }
 
         function undoLastVote() {
@@ -2796,6 +2935,7 @@ SongSwipe
         window.addEventListener('DOMContentLoaded', async () => {
             logDebug(`SongSwipe initialized (${APP_VERSION}).`);
             await processGoogleOAuthCallbackIfPresent();
+            await syncSessionWithServer();
             spotifyClient.initToken();
             renderHomeGlobalStats();
             updateNavAuthDisplay();
