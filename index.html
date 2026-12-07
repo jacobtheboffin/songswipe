@@ -21,6 +21,174 @@
             transition: transform 0.2s ease, opacity 0.2s ease;
             touch-action: none;
         }
+        /* =========================================================
+            MOBILE RESPONSIVE & OVERLAP FIXES (Screens <= 768px)
+            ========================================================= */
+            @media (max-width: 768px) {
+                /* 1. Prevent horizontal page overflow */
+                html, body {
+                    max-width: 100%;
+                    overflow-x: hidden;
+                    padding: 10px 12px;
+                    box-sizing: border-box;
+                }
+
+                *, *::before, *::after {
+                    box-sizing: border-box;
+                }
+
+                /* 2. Header & Navigation Bar: prevent title & buttons from colliding */
+                header, .header, .top-bar, .nav-bar {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    width: 100%;
+                    margin-bottom: 14px;
+                }
+
+                header h1, .header h1, .logo {
+                    font-size: 1.35rem;
+                    line-height: 1.2;
+                    margin: 0;
+                }
+
+                .nav-buttons, .header-actions, nav {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 6px;
+                    width: 100%;
+                    justify-content: flex-start;
+                }
+
+                .nav-buttons button, .header-actions button, nav button {
+                    flex: 1 1 auto;
+                    min-width: 84px;
+                    padding: 8px 10px;
+                    font-size: 0.85rem;
+                    white-space: nowrap;
+                }
+
+                /* 3. Matchup / Swipe Arena: stack track cards vertically so titles never overlap */
+                .matchup-container, .arena, .battle-container, .cards-container, .swipe-container {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    align-items: stretch !important;
+                    gap: 12px !important;
+                    width: 100% !important;
+                }
+
+                .song-card, .track-card, .choice-card {
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    min-height: auto !important;
+                    padding: 12px !important;
+                    display: flex !important;
+                    flex-direction: row !important;
+                    align-items: center !important;
+                    gap: 12px !important;
+                    text-align: left !important;
+                    position: relative !important;
+                    overflow: hidden;
+                }
+
+                /* Album art thumbnail inside stacked mobile card */
+                .song-card img, .track-card img, .choice-card img {
+                    width: 68px !important;
+                    height: 68px !important;
+                    min-width: 68px !important;
+                    border-radius: 8px;
+                    object-fit: cover;
+                    margin: 0 !important;
+                }
+
+                /* Text block inside song card: min-width: 0 prevents flex text overlap */
+                .song-info, .track-info, .card-details {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                }
+
+                .song-title, .track-title, .song-card h2, .song-card h3 {
+                    font-size: 1rem !important;
+                    line-height: 1.25 !important;
+                    max-height: 2.5rem; /* ~2 lines at 1rem * 1.25 line-height */
+                    margin: 0 !important;
+                    overflow: hidden;
+                    overflow-wrap: break-word;
+                    word-break: break-word;
+                }
+
+                .album-name, .track-album, .song-card p {
+                    font-size: 0.82rem !important;
+                    line-height: 1.25 !important;
+                    margin: 0 !important;
+                    opacity: 0.8;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                /* "VS" badge between stacked cards */
+                .vs-badge, .vs-divider {
+                    align-self: center;
+                    margin: -4px 0;
+                    padding: 4px 10px;
+                    font-size: 0.8rem;
+                    line-height: 1;
+                    z-index: 2;
+                }
+
+                /* 4. Global Stats & Home Cards: prevent number/label collisions */
+                .stats-grid, .global-stats {
+                    display: grid !important;
+                    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                    gap: 8px !important;
+                    width: 100%;
+                }
+
+                .stat-box, .stat-card {
+                    padding: 10px 8px !important;
+                    min-width: 0;
+                    word-wrap: break-word;
+                }
+
+                /* 5. Leaderboard & Profile Lists: clean row spacing & Elo badge alignment */
+                .leaderboard-item, .rank-row, .song-row {
+                    display: flex !important;
+                    align-items: center !important;
+                    gap: 10px !important;
+                    padding: 10px 8px !important;
+                    width: 100%;
+                }
+
+                .leaderboard-item .song-meta, .rank-row .song-meta {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                }
+
+                .elo-badge, .rating-pill, .score {
+                    flex-shrink: 0;
+                    font-size: 0.82rem;
+                    white-space: nowrap;
+                }
+
+                /* 6. Modals & Auth Forms */
+                .modal-content, .auth-box, .card-panel {
+                    width: 94% !important;
+                    max-width: 420px !important;
+                    padding: 16px !important;
+                    margin: 16px auto !important;
+                }
+
+                input, select, button {
+                    max-width: 100%;
+                    font-size: 16px; /* Prevents iOS Safari auto-zoom on input focus */
+                }
+            }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950 overflow-x-hidden">
